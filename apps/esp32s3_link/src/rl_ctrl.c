@@ -25,9 +25,15 @@ LOG_MODULE_REGISTER(rl, LOG_LEVEL_INF);
 #define GYRO_LSB (16.4f * 180.0f / 3.14159265f)              /* MPU6050 ±2000 °/s: LSB por rad/s */
 #define PWM_FULL 2600.0f                                     /* a = ±1 -> ±2600 (ARR 2880) */
 #define CAL_FRAMES 200
-/* Limite de taxa da ação por roda e por passo (≈ 390 PWM/5 ms), igual ao do treino:
- * interface.MAX_DA em sim/balancer_s2. As ações passadas da observação são as aplicadas. */
-#define RL_MAX_DA 0.15f
+/* Limite de taxa da ação por roda e por passo; 0 = desligado (padrão). A política atual é treinada
+ * com a compensação de 1300 da STM32 e sem limite (preset s2c_* em sim/balancer_s2/configs): o
+ * limite atua antes da compensação, não evita o salto de 2600 PWM ao cruzar o zero e só muda a
+ * planta que a política aprendeu. Para uma política treinada com --max-da 0.15:
+ * west build ... -- -DRL_MAX_DA=0.15. As ações passadas da observação são as aplicadas. */
+#ifndef RL_MAX_DA
+#define RL_MAX_DA 0.0
+#endif
+#define MAX_DA ((float)(RL_MAX_DA))
 
 /* Escalas de interface.SCALES, nesta ordem. */
 static const float scales[6] = {0.7f, 5.0f, 1.0f, 1.0f, 5.0f, 0.1f};
@@ -149,7 +155,7 @@ static void step(const struct stm32_obs *o)
 	for (int i = 0; i < ACT_DIM; i++) {
 		const float prev = i == 0 ? rl.hist_l[0] : rl.hist_r[0]; /* ação aplicada no passo anterior */
 		float a = fminf(fmaxf(rl.act[i], -1.0f), 1.0f);          /* como o np.clip do env.step */
-		float r = fminf(fmaxf(a, prev - RL_MAX_DA), prev + RL_MAX_DA);
+		float r = MAX_DA > 0.0f ? fminf(fmaxf(a, prev - MAX_DA), prev + MAX_DA) : a;
 
 		lim |= r != a;
 		rl.dpwm_max = MAX(rl.dpwm_max, (int)lrintf(fabsf(r - prev) * PWM_FULL));

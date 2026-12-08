@@ -23,6 +23,10 @@ if(POLICY_DEFINE)
 endif()
 message(STATUS "política: ${POLICY_ARTIFACT} (define: ${POLICY_DEFINE})")
 
+# Limite de taxa da ação (rl_ctrl.c): 0 = desligado. Só para políticas treinadas com --max-da.
+set(RL_MAX_DA 0.0 CACHE STRING "limite de taxa da ação por passo (0 = desligado)")
+target_compile_definitions(app PRIVATE RL_MAX_DA=${RL_MAX_DA})
+
 # Nada no RLtools deve alocar; com este define, uma tentativa vira erro de compilação.
 zephyr_compile_definitions(RL_TOOLS_DISABLE_DYNAMIC_MEMORY_ALLOCATIONS)
 # As mesmas flags do reference.h (CheckpointPolicy arm_opt=True), só na inferência.

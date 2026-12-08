@@ -81,10 +81,13 @@ stm beep on
 A ESP32 roda o ator TD3 do `embedded-rl-quantized/sim/balancer_s2` (MLP 14 → 32 → 32 → 2) com o
 RLtools (`src/policy.cpp`, device `arm::OPT`, `-O3 -ffast-math`). A cada frame 0x14 ela monta a
 observação (porte de `balancer_s2/interface.py`), roda a política e responde com o 0x07
-(PWM = a·2600; a STM32 soma a compensação de zona morta de ±1300, como no PID). A ação aplicada muda no máximo
-0,15 por passo (≈ 390 PWM/5 ms, `RL_MAX_DA` = `interface.MAX_DA`), como no treino: protege os motores,
-e o `rl status` mostra em quantos passos o limite atuou (a política treinada deve ficar quase sempre
-abaixo dele). O artefato vem de `embedded-rl-quantized/quantizacao/artefatos/`:
+(PWM = a·2600; a STM32 soma a compensação de zona morta de ±1300, como no PID). A política é
+treinada com essa mesma compensação no simulador (`--pwm-comp 1300`, presets `s2c_*` em
+`sim/balancer_s2/configs/`), e a observação guarda as ações de antes dela, como aqui.
+O limite de taxa da ação (`RL_MAX_DA`) vem desligado: ele atuaria antes da compensação, não evitaria
+o salto de 2600 PWM ao cruzar o zero e mudaria a planta que a política aprendeu. Para uma política
+treinada com `--max-da`, use `-DRL_MAX_DA=0.15`. O `rl status` mostra o maior |ΔPWM| entre passos.
+O artefato vem de `embedded-rl-quantized/quantizacao/artefatos/`:
 `s2_w8a32_b8_row` por padrão (pesos int8), ou `-DPOLICY_ARTIFACT=<...>/s2_float` para comparar.
 
 ```bash
