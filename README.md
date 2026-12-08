@@ -21,12 +21,12 @@ west update                        # só se mudar o west.yml
 ## Build, teste e gravação
 
 ```sh
-west build -p -b native_sim firmware/tests/ybproto -d build/test_ybproto -t run
-west build -p -b stm32f103_mini firmware/apps/stm32_balance -d build/stm32_balance
-west build -p -b esp32s3_devkitc/esp32s3/procpu firmware/apps/esp32s3_link -d build/esp32s3_link
+west build -p -b native_sim embedded-rl-fw/tests/ybproto -d build/test_ybproto -t run
+west build -p -b stm32f103_mini embedded-rl-fw/apps/stm32_balance -d build/stm32_balance
+west build -p -b esp32s3_devkitc/esp32s3/procpu embedded-rl-fw/apps/esp32s3_link -d build/esp32s3_link
 
 west flash -d build/stm32_balance            # ST-Link (openocd)
-python firmware/tools/ybflash.py write build/stm32_balance/zephyr/zephyr.bin  # sem probe: USB da placa (CH340)
+python embedded-rl-fw/tools/ybflash.py write build/stm32_balance/zephyr/zephyr.bin  # sem probe: USB da placa (CH340)
 west flash -d build/esp32s3_link             # esptool pelo CP2102 (/dev/ttyUSB0)
 west espressif monitor -d build/esp32s3_link # shell
 ```
@@ -88,7 +88,7 @@ abaixo dele). O artefato vem de `embedded-rl-quantized/quantizacao/artefatos/`:
 `s2_w8a32_b8_row` por padrão (pesos int8), ou `-DPOLICY_ARTIFACT=<...>/s2_float` para comparar.
 
 ```bash
-west build -p -b esp32s3_devkitc/esp32s3/procpu firmware/apps/esp32s3_link -d build/esp32s3_link \
+west build -p -b esp32s3_devkitc/esp32s3/procpu embedded-rl-fw/apps/esp32s3_link -d build/esp32s3_link \
   [-- -DPOLICY_ARTIFACT=$HOME/mestrado/embedded-rl-quantized/quantizacao/artefatos/s2_float]
 ```
 
@@ -118,9 +118,9 @@ O `stm32flash -i` não entra no bootloader de forma confiável nesta placa; use 
 (pyserial, protocolo AN3155):
 
 ```sh
-python firmware/tools/ybflash.py write <arquivo.bin>   # apaga as páginas, grava, confere e roda
-python firmware/tools/ybflash.py read dump.bin         # lê os 256 KiB (só leitura)
-python firmware/tools/ybflash.py reset                 # reinicia na aplicação
+python embedded-rl-fw/tools/ybflash.py write <arquivo.bin>   # apaga as páginas, grava, confere e roda
+python embedded-rl-fw/tools/ybflash.py read dump.bin         # lê os 256 KiB (só leitura)
+python embedded-rl-fw/tools/ybflash.py reset                 # reinicia na aplicação
 ```
 
 Console do Zephyr: USART1, 115200, na mesma porta. Dump do firmware de fábrica:

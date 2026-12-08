@@ -1,6 +1,6 @@
 manifest:
   self:
-    path: firmware
+    path: embedded-rl-fw
   remotes:
     - name: zephyrproject-rtos
       url-base: https://github.com/zephyrproject-rtos
