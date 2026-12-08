@@ -1,0 +1,5 @@
+if(CONFIG_YBPROTO)
+  zephyr_include_directories(lib/ybproto/include)
+  zephyr_library_named(ybproto)
+  zephyr_library_sources(lib/ybproto/ybproto.c)
+endif()

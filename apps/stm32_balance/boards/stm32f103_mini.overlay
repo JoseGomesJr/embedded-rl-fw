@@ -1,0 +1,91 @@
+/* Placa Yahboom YB-EST01 (STM32F103RCT6) sobre o board stm32f103_mini. */
+#include <zephyr/dt-bindings/adc/adc.h>
+
+/ {
+	chosen {
+		yb,link-uart = &usart3;
+	};
+
+	/* MPU6050: a placa troca os pinos do I2C2 (SDA=PB10, SCL=PB11), então é bit-bang
+	 * como no firmware original (BSP/IIC_Software/IOI2C.h). */
+	i2c_mpu: i2c-mpu {
+		compatible = "gpio-i2c";
+		clock-frequency = <I2C_BITRATE_FAST>;
+		sda-gpios = <&gpiob 10 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		scl-gpios = <&gpiob 11 (GPIO_OPEN_DRAIN | GPIO_PULL_UP)>;
+		#address-cells = <1>;
+		#size-cells = <0>;
+	};
+
+	yb {
+		compatible = "gpio-keys";
+		mpu_int: mpu_int { gpios = <&gpioa 12 GPIO_ACTIVE_HIGH>; };
+		key1: key1 { gpios = <&gpioa 8 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>; };
+	};
+
+	leds {
+		buzzer: buzzer { gpios = <&gpioa 11 GPIO_ACTIVE_HIGH>; };
+		led_pb3: led_pb3 { gpios = <&gpiob 3 GPIO_ACTIVE_HIGH>; };
+	};
+
+	zephyr,user {
+		io-channels = <&adc1 5>;
+	};
+};
+
+/* PB3 (LED) é JTDO: libera o JTAG, mantém SWD. */
+&pinctrl {
+	swj-cfg = "jtag-disable";
+};
+
+/delete-node/ &green_led_1;
+/ { aliases { /delete-property/ led0; }; };
+
+/* Periféricos do mini que colidem com a YB-EST01. */
+&spi1 { status = "disabled"; };     /* PA5-PA7: bateria e encoder esquerdo */
+&spi2 { status = "disabled"; };
+&i2c1 { status = "disabled"; };     /* PB8/PB9: OLED (fora do escopo por enquanto) */
+&timers1 { status = "disabled"; };  /* PA8: KEY1 */
+zephyr_udc0: &usb { status = "disabled"; };  /* PA11/PA12: buzzer e INT do MPU */
+
+/* Link com a ESP32-S3 (conector "串口3接口"). */
+&usart3 {
+	pinctrl-0 = <&usart3_tx_remap1_pc10 &usart3_rx_remap1_pc11>;
+	pinctrl-names = "default";
+	current-speed = <460800>;
+	status = "okay";
+};
+
+/* Motores (AT8236): TIM8 CH1..CH4 = PC6..PC9, 72 MHz / 2880 = 25 kHz. */
+&timers8 {
+	/* O stm32f103Xc.dtsi do Zephyr 4.4 só declara o clock de barramento do TIM8; sem a fonte
+	 * TIMPCLK2 o pwm_stm32 falha ("Timer clock source is not specified"). */
+	clocks = <&rcc STM32_CLOCK(APB2, 13)>,
+		 <&rcc STM32_SRC_TIMPCLK2 NO_SEL>;
+	st,prescaler = <0>;
+	status = "okay";
+
+	pwm8: pwm {
+		pinctrl-0 = <&tim8_ch1_pwm_out_pc6 &tim8_ch2_pwm_out_pc7
+			     &tim8_ch3_pwm_out_pc8 &tim8_ch4_pwm_out_pc9>;
+		pinctrl-names = "default";
+		status = "okay";
+	};
+};
+
+/* Bateria: PA5 = ADC1_IN5, divisor 10k/3.3k. */
+&adc1 {
+	pinctrl-0 = <&adc1_in5_pa5>;
+	pinctrl-names = "default";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	channel@5 {
+		reg = <5>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_MAX>;
+		zephyr,resolution = <12>;
+	};
+};

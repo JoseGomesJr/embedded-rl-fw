@@ -1,0 +1,103 @@
+/* Placa microROS da Yahboom (ESP32-S3-WROOM-1U, 4 MB) sobre o esp32s3_devkitc. */
+#include <zephyr/dt-bindings/pinctrl/esp32s3-pinctrl.h>
+
+/ {
+	chosen {
+		yb,link-uart = &uart2;
+		yb,imu = &imu;
+	};
+};
+
+/* Zephyr 4.4: flash@0 é um soc-nv-flash simples (sem ranges); as partições padrão do
+ * devkitc (partitions_0x0_amp_4M.dtsi) já cabem em 4 MB. */
+&flash0 {
+	reg = <0x0 DT_SIZE_M(4)>;
+};
+
+/* Link com a STM32 (USART3 PC10/PC11 do lado dela). Pinagem tirada do firmware de fábrica
+ * (microROS_Balance_Car.bin: uart_set_pin(UART_NUM_2, 36, 35, -1, -1), 115200 8N1). */
+&pinctrl {
+	uart2_link: uart2_link {
+		group1 {
+			pinmux = <UART2_TX_GPIO36>;
+			output-high;
+		};
+		group2 {
+			pinmux = <UART2_RX_GPIO35>;
+			bias-pull-up;
+		};
+	};
+
+	/* UART0 -> CP2102 (USB). Fábrica: uart_set_pin(UART_NUM_0, 43, 44, -1, -1), 115200;
+	 * também é o transporte serial do micro-ROS (baud configurável). */
+	uart0_yb: uart0_yb {
+		group1 {
+			pinmux = <UART0_TX_GPIO43>;
+			output-high;
+		};
+		group2 {
+			pinmux = <UART0_RX_GPIO44>;
+			bias-pull-up;
+		};
+	};
+
+	/* UART1 -> LiDAR T-mini Plus. Fábrica: uart_set_pin(UART_NUM_1, 17, 18, -1, -1), 230400 8N1. */
+	uart1_lidar: uart1_lidar {
+		group1 {
+			pinmux = <UART1_TX_GPIO17>;
+			output-high;
+		};
+		group2 {
+			pinmux = <UART1_RX_GPIO18>;
+			bias-pull-up;
+		};
+	};
+	/* IMU ICM-42670-P: SDA GPIO40, SCL GPIO39. */
+	i2c0_imu: i2c0_imu {
+		group1 {
+			pinmux = <I2C0_SDA_GPIO40>,
+				 <I2C0_SCL_GPIO39>;
+			bias-pull-up;
+			drive-open-drain;
+			output-high;
+		};
+	};
+};
+
+/* IMU ICM-42670-P em 0x68; INT1 -> GPIO41 (gpio1, pino 9). Configuração (ODR, fundos de escala,
+ * LPF) nos defaults do binding yahboom,icm42670p-imu, iguais aos do firmware de fábrica. */
+&i2c0 {
+	pinctrl-0 = <&i2c0_imu>;
+	pinctrl-names = "default";
+	clock-frequency = <I2C_BITRATE_FAST>;
+	status = "okay";
+
+	imu: imu@68 {
+		compatible = "yahboom,icm42670p-imu";
+		reg = <0x68>;
+		int-gpios = <&gpio1 9 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* Console e shell do Zephyr: continua habilitada. */
+&uart0 {
+	pinctrl-0 = <&uart0_yb>;
+	pinctrl-names = "default";
+	current-speed = <115200>;
+	status = "okay";
+};
+
+/* LiDAR: sem uso por enquanto, só registrada. */
+&uart1 {
+	pinctrl-0 = <&uart1_lidar>;
+	pinctrl-names = "default";
+	current-speed = <230400>;
+	status = "disabled";
+};
+
+&uart2 {
+	pinctrl-0 = <&uart2_link>;
+	pinctrl-names = "default";
+	current-speed = <460800>;
+	status = "okay";
+};
