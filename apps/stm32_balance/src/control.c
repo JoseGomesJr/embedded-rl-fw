@@ -109,8 +109,8 @@ void control_step(const struct imu_raw *s, struct ctrl_out *o)
 	o->external = link_external(&ext_l, &ext_r);
 
 	if (o->external) {
-		/* com a mesma compensação de zona morta do PID: a política s2 atual (B4) só
-		 * equilibra o robô com ela; tirar só quando houver política treinada sem ela */
+		/* com a mesma compensação de zona morta do PID: as políticas s2 são treinadas
+		 * com ela no simulador (--pwm-comp 1300); tirar só junto com uma política sem ela */
 		ml = dead_zone(ext_l);
 		mr = dead_zone(ext_r);
 		enc_integral = 0; /* evita tranco ao devolver o controle para o PID */
