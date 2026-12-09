@@ -88,7 +88,14 @@ O limite de taxa da ação (`RL_MAX_DA`) vem desligado: ele atuaria antes da com
 o salto de 2600 PWM ao cruzar o zero e mudaria a planta que a política aprendeu. Para uma política
 treinada com `--max-da`, use `-DRL_MAX_DA=0.15`. O `rl status` mostra o maior |ΔPWM| entre passos.
 O artefato vem de `embedded-rl-quantized/quantizacao/artefatos/`:
-`s2_w8a32_b8_row` por padrão (pesos int8), ou `-DPOLICY_ARTIFACT=<...>/s2_float` para comparar.
+`s2_w8a32_b8_row_gptq` por padrão (P2, pesos int8 pelo GPTQ + bias correction, o mais próximo do float), ou
+`-DPOLICY_ARTIFACT=<...>/s2_float` (ou `s2_w8a32_b8_row`, método max) para comparar. O `s3_*` (rodada U)
+foi testado no robô e reprovado: tremia e não equilibrava.
+
+**A malha liga sozinha no boot** (`RL_AUTOSTART`, padrão 1), para testar sem o cabo USB: a ESP32 liga o
+report, calibra o bias do gyro em 200 frames (≈ 1 s; deixe o robô parado na haste) e liga a política; o
+KEY1 inicia. Para testar o PID da STM32, `rl off` antes de iniciar. `-DRL_AUTOSTART=0` volta ao fluxo
+`rl cal` + `rl on`.
 
 ```bash
 west build -p -b esp32s3_devkitc/esp32s3/procpu embedded-rl-fw/apps/esp32s3_link -d build/esp32s3_link \

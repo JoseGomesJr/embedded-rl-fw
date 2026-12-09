@@ -34,6 +34,9 @@ LOG_MODULE_REGISTER(rl, LOG_LEVEL_INF);
 #define RL_MAX_DA 0.0
 #endif
 #define MAX_DA ((float)(RL_MAX_DA))
+#ifndef RL_AUTOSTART
+#define RL_AUTOSTART 0
+#endif
 
 /* Escalas de interface.SCALES, nesta ordem. */
 static const float scales[6] = {0.7f, 5.0f, 1.0f, 1.0f, 5.0f, 0.1f};
@@ -48,6 +51,7 @@ static struct {
 	float hist_l[HIST], hist_r[HIST]; /* [0] = t-1 */
 	float bias_gyro, bias_gz;         /* LSB brutos, de rl cal */
 	float gz_sign;
+	bool autostart;     /* liga a malha quando a calibração do boot terminar (RL_AUTOSTART) */
 	/* rl cal */
 	int cal_left;
 	int32_t cal_gyro, cal_gz;
@@ -129,6 +133,13 @@ static void step(const struct stm32_obs *o)
 		if (--rl.cal_left == 0) {
 			rl.bias_gyro = (float)rl.cal_gyro / CAL_FRAMES;
 			rl.bias_gz = (float)rl.cal_gz / CAL_FRAMES;
+			if (rl.autostart) {
+				rl.autostart = false;
+				rl.episode = false;
+				rl.enabled = true;
+				LOG_INF("malha ligada no boot (bias gyro %.1f LSB); rl off volta ao PID",
+					(double)rl.bias_gyro);
+			}
 		}
 	}
 
@@ -181,6 +192,12 @@ static void rl_thread(void *a, void *b, void *c)
 	policy_init();
 	LOG_INF("política %s (%s), %u -> %u", policy_artifact(), policy_checkpoint_name(),
 		policy_input_dim(), policy_output_dim());
+	if (RL_AUTOSTART) { /* calibra o gyro com o robô parado na haste e liga ao terminar */
+		stm32_link_report(true);
+		rl.cal_gyro = rl.cal_gz = 0;
+		rl.autostart = true;
+		rl.cal_left = CAL_FRAMES;
+	}
 	while (true) {
 		if (stm32_link_get_obs(&o, K_FOREVER) == 0) {
 			step(&o);
@@ -243,6 +260,7 @@ static int cmd_on(const struct shell *sh, size_t argc, char **argv)
 static int cmd_off(const struct shell *sh, size_t argc, char **argv)
 {
 	rl.enabled = false;
+	rl.autostart = false; /* um rl off durante a calibração do boot vale */
 	shell_print(sh, "malha desligada; a STM32 volta ao PID em 100 ms");
 	return 0;
 }
